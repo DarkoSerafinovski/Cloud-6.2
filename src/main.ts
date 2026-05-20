@@ -1,0 +1,3 @@
+console.log("========================================");
+console.log("NestJS minimalna aplikacija uspešno radi!");
+console.log("========================================");

@@ -1,0 +1,44 @@
+name: Višeslojni CI/CD Pipeline
+
+# Pipeline se okida automatski kada se detektuje push na bilo koju od ove tri grane
+on:
+  push:
+    branches: [dev, test, main]
+
+jobs:
+  build-and-push:
+    # Pipeline se izvodi na najnovijoj Ubuntu virtuelnoj masini koju nam GitHub daje besplatno
+    runs-on: ubuntu-latest
+
+    steps:
+      # KORAK 1: GitHub masina preuzima kod klijenta sa repozitorijuma
+      - name: Preuzimanje koda (Checkout)
+        uses: actions/checkout@v3
+
+      # KORAK 2: Logovanje na klijentov Docker Hub profil pomocu skrivenih tokena (Secrets)
+      - name: Logovanje na Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # KORAK 3: Dinamicka provera - na kojoj smo Git grani?
+      - name: Određivanje taga na osnovu Git grane
+        id: branch_check
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "tag=latest" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref }}" = "refs/heads/test" ]; then
+            echo "tag=test" >> $GITHUB_OUTPUT
+          else
+            echo "tag=dev" >> $GITHUB_OUTPUT
+          fi
+
+      # KORAK 4: Pokretanje onog naseg optimizovanog Dockerfile-a i slanje (push) na Docker Hub
+      - name: Build i Push slike na Docker Hub
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          push: true
+          # Slika se imenuje kao korisnik/ime-slike:tag (gde je tag dinamicki: dev, test ili latest)
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/nestjs-app:${{ steps.branch_check.outputs.tag }}
